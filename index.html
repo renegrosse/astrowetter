@@ -1,9 +1,15 @@
 <!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astrowetter La Palma</title>
+<style>
 
 
 
 
-Astrowetter La Palma
+
 
 
 body {
@@ -44,34 +50,52 @@ button {
   border: none;
   border-radius: 8px;
 }
+</style>
+</head>
+<body>
 
 
 
 
 
 
-Astrowetter Las Caletas ☾
-La Palma · Kanarische Inseln
+<main>
+<h1>Astrowetter Las Caletas ☾</h1>
+<p>La Palma · Kanarische Inseln</p>
+
+<div class="card">
+<h2>Aktuelles Wetter</h2>
+<div id="aktuell">Wetterdaten werden geladen ...</div>
+<button onclick="laden()">Aktualisieren</button>
+</div>
+
+<div class="card">
+<h2>Wolkenprognose für die nächsten Nächte</h2>
+<p>Alle Uhrzeiten gelten für La Palma.</p>
+
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th>Zeit</th>
+<th>Wolken</th>
+<th>Tief</th>
+<th>Mittel</th>
+<th>Hoch</th>
+<th>Bewertung</th>
+</tr>
+</thead>
+<tbody id="prognose"></tbody>
+</table>
+</div>
+</div>
+
+<p>Datenquelle: Open-Meteo</p>
+</main>
+
+<script>
 
 
-Aktuelles Wetter
-Wetterdaten werden geladen ...
-Aktualisieren
-
-
-
-Wolkenprognose für die nächsten Nächte
-Alle Uhrzeiten gelten für La Palma.
-
-
-
-
-Zeit
-Wolken
-Tief
-Mittel
-Hoch
-Bewertung
 
 
 
@@ -79,7 +103,6 @@ Bewertung
 
 
 
-Datenquelle: Open-Meteo
 
 
 
@@ -137,5 +160,25 @@ async function laden() {
       }
 
       prognose.innerHTML +=
-        "" +
-        "<td
+        "<tr>" +
+        "<td>" + h.time[i].slice(5).replace("T"," ") + "</td>" +
+        "<td>" + wolken + "%</td>" +
+        "<td>" + h.cloud_cover_low[i] + "%</td>" +
+        "<td>" + h.cloud_cover_mid[i] + "%</td>" +
+        "<td>" + h.cloud_cover_high[i] + "%</td>" +
+        "<td class='" + klasse + "'>" + bewertung + "</td>" +
+        "</tr>";
+    }
+
+  } catch (fehler) {
+    aktuell.textContent =
+      "Wetterdaten konnten nicht geladen werden.";
+  }
+}
+
+laden();
+setInterval(laden, 900000);
+</script>
+</body>
+</html>
+
