@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+
+
+
+
+Astrowetter La Palma
+
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #163b70;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+main {
+  max-width: 900px;
+  margin: auto;
+}
+h1 { font-size: 32px; }
+h2 { margin-top: 35px; }
+.card {
+  background: #24518c;
+  padding: 20px;
+  border-radius: 14px;
+  margin: 15px 0;
+}
+.good { color: #79f2aa; }
+.medium { color: #ffe082; }
+.bad { color: #ff9999; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+td, th {
+  padding: 10px;
+  border-bottom: 1px solid #6385b0;
+  text-align: left;
+}
+.scroll { overflow-x: auto; }
+button {
+  background: #8ac9ff;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+}
+
+
+
+
+
+
+Astrowetter Las Caletas ☾
+La Palma · Kanarische Inseln
+
+
+Aktuelles Wetter
+Wetterdaten werden geladen ...
+Aktualisieren
+
+
+
+Wolkenprognose für die nächsten Nächte
+Alle Uhrzeiten gelten für La Palma.
+
+
+
+
+Zeit
+Wolken
+Tief
+Mittel
+Hoch
+Bewertung
+
+
+
+
+
+
+
+Datenquelle: Open-Meteo
+
+
+
+
+async function laden() {
+  const aktuell = document.getElementById("aktuell");
+  const prognose = document.getElementById("prognose");
+
+  aktuell.textContent = "Wetterdaten werden geladen ...";
+
+  const url =
+    "https://api.open-meteo.com/v1/forecast" +
+    "?latitude=28.50033" +
+    "&longitude=-17.82718" +
+    "&current=temperature_2m,cloud_cover,wind_speed_10m" +
+    "&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high" +
+    "&timezone=Atlantic%2FCanary" +
+    "&forecast_days=4";
+
+  try {
+    const antwort = await fetch(url);
+
+    if (!antwort.ok) {
+      throw new Error("Wetterdienst nicht erreichbar");
+    }
+
+    const daten = await antwort.json();
+    const c = daten.current;
+
+    aktuell.innerHTML =
+      "" + c.cloud_cover + "% Bewölkung" +
+      "Temperatur: " + c.temperature_2m + " °C" +
+      "Wind: " + c.wind_speed_10m + " km/h";
+
+    prognose.innerHTML = "";
+
+    const h = daten.hourly;
+
+    for (let i = 0; i < h.time.length; i++) {
+      const stunde = Number(h.time[i].slice(11,13));
+
+      if (stunde >= 8 && stunde < 18) continue;
+
+      const wolken = h.cloud_cover[i];
+
+      let bewertung = "Wolkig";
+      let klasse = "bad";
+
+      if (wolken <= 20) {
+        bewertung = "Sehr gut";
+        klasse = "good";
+      } else if (wolken <= 50) {
+        bewertung = "Bedingt";
+        klasse = "medium";
+      }
+
+      prognose.innerHTML +=
+        "" +
+        "<td
