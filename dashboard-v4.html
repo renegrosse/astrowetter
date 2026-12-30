@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Renés Astrowetter V4</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#102b53;
+ color:white;
+ font-family:Arial,sans-serif;
+}
+main{max-width:1100px;margin:auto;padding:18px}
+h1{font-size:clamp(27px,5vw,40px)}
+h2{font-size:22px}
+p{line-height:1.5}
+.sub{color:#bed5f3}
+.card{
+ background:#294979;
+ padding:18px;
+ border-radius:15px;
+ margin:15px 0;
+}
+.grid{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+ gap:12px;
+}
+.site{
+ background:#385d91;
+ color:white;
+ border:2px solid transparent;
+ border-radius:12px;
+ padding:17px;
+ text-align:left;
+ cursor:pointer;
+ font-size:16px;
+}
+.site.active{border-color:#91d3ff}
+.site strong{
+ display:block;
+ font-size:20px;
+ margin-bottom:10px;
+}
+.site span{display:block;margin:7px 0}
+.info{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(135px,1fr));
+ gap:10px;
+}
+.info div{
+ background:#193762;
+ padding:14px;
+ border-radius:10px;
+}
+.info strong{
+ display:block;
+ font-size:23px;
+ margin-top:8px;
+}
+.refresh{
+ background:#94ceff;
+ color:#102b53;
+ border:0;
+ padding:12px 18px;
+ border-radius:9px;
+ font-weight:bold;
+ cursor:pointer;
+}
+.night{
+ display:grid;
+ grid-template-columns:repeat(15,minmax(0,1fr));
+ gap:3px;
+ margin:18px 0;
+}
+.hour{
+ text-align:center;
+ font-size:11px;
+ min-width:0;
+}
+.block{
+ height:55px;
+ border-radius:4px;
+ margin:6px 0;
+}
+.good{background:#278a68}
+.medium{background:#c49c43}
+.bad{background:#ad5260}
+.unknown{background:#62738d}
+.moon{border:2px solid #f5df8c}
+.best{background:#174f43;padding:15px;border-radius:10px}
+.scroll{overflow-x:auto}
+table{width:100%;min-width:650px;border-collapse:collapse}
+td,th{
+ padding:9px;
+ border-bottom:1px solid #5877a1;
+ text-align:center;
+}
+.green{color:#8cf0b4}
+.yellow{color:#ffe18c}
+.red{color:#ffaaaa}
+small{color:#c0d4ed}
+@media(max-width:600px){
+ .night{gap:2px}
+ .hour{font-size:9px}
+ .block{height:42px}
+ .card{padding:13px}
+}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js">\</script>
+</head>
+
+<body>
+<main>
+
+<h1>☾ Renés Astrowetter</h1>
+<p class="sub">Las Caletas · Rockwood, Texas · Ahausen</p>
+
+<h2>Meine Sternwarten</h2>
+<div class="grid" id="standorte"></div>
+
+<section class="card">
+<h2 id="titel">Aktuelles Wetter</h2>
+<p id="status">Wetterdaten werden geladen ...</p>
+<div class="info" id="aktuell"></div>
+<p>
+<button class="refresh" onclick="laden()">
+Aktualisieren
+</button>
+</p>
+</section>
+
+<section class="card">
+<h2>Nachtübersicht</h2>
+<p class="sub" id="nachtDatum"></p>
+<p class="sub">
+Grün: 0–20 % Wolken · Gelb: 21–50 % · Rot: über 50 %
+</p>
+<p class="sub">
+Goldener Rahmen: Mond über dem Horizont
+</p>
+<div class="night" id="nacht"></div>
+</section>
+
+<section class="card">
+<h2>Sonne, Mond und Dunkelheit</h2>
+<div class="info" id="astro"></div>
+<p class="sub">
+Astronomische Dunkelheit: Sonne mindestens 18°
+unter dem Horizont.
+</p>
+</section>
+
+<section class="card">
+<h2>Beste Beobachtungsstunden</h2>
+<div class="best" id="empfehlung">
+Berechnung läuft ...
+</div>
+</section>
+
+<section class="card">
+<h2>Stündliche Wolkenprognose</h2>
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th>Zeit</th>
+<th>Gesamt</th>
+<th>Tief</th>
+<th>Mittel</th>
+<th>Hoch</th>
+<th>Wind</th>
+</tr>
+</thead>
+<tbody id="stunden"></tbody>
+</table>
+</div>
+</section>
+
+<p><small>
+Wetter: Open-Meteo.
+Astronomie: Astronomy Engine.
+Alle Uhrzeiten gelten für den ausgewählten Standort.
+Modellvorhersagen ersetzen keine lokale Wolkenkamera.
+</small></p>
+
+</main>
+
+<script>
+const orte=[
+{
+ name:"Las Caletas",
+ geraet:"Seestar S50 Pro",
+ lat:28.50033,
+ lon:-17.82718,
+ hoehe:562,
+ zone:"Atlantic/Canary"
+},
+{
+ name:"Rockwood, Texas",
+ geraet:"ZWO FF80 · Seestar S30 Pro",
+ lat:31.546934,
+ lon:-99.381944,
+ hoehe:450,
+ zone:"America/Chicago"
+},
+{
+ name:"Ahausen",
+ geraet:"Askar 91F",
+ lat:53.06,
+ lon:9.31,
+ hoehe:30,
+ zone:"Europe/Berlin"
+}
+];
+
+let auswahl=0;
+const cache={};
+const el=id=>document.getElementById(id);
+
+function zahl(v){
+ return v==null?"–":Math.round(v);
+}
+
+function farbe(w){
+ if(w==null)return "unknown";
+ return w<=20?"good":w<=50?"medium":"bad";
+}
+
+function textfarbe(w){
+ if(w==null)return "";
+ return w<=20?"green":w<=50?"yellow":"red";
+}
+
+function lokal(date,zone){
+ return new Intl.DateTimeFormat("sv-SE",{
+  timeZone:zone,
+  year:"numeric",
+  month:"2-digit",
+  day:"2-digit",
+  hour:"2-digit",
+  minute:"2-digit",
+  hourCycle:"h23"
+ }).format(date).replace(" ","T");
+}
+
+function zeit(date,zone){
+ return date?lokal(date,zone).slice(11,16):"–";
+}
+
+function feld(titel,wert){
+ return `<div>${titel}<strong>${wert}</strong></div>`;
+}
+
+function observer(o){
+ return new Astronomy.Observer(o.lat,o.lon,o.hoehe);
+}
+
+function mondHoehe(date,o){
+ const obs=observer(o);
+ const eq=Astronomy.Equator(
+  "Moon",date,obs,true,true
+ );
+ return Astronomy.Horizon(
+  date,obs,eq.ra,eq.dec,"normal"
+ ).altitude;
+}
+
+function sonnenHoehe(date,o){
+ const obs=observer(o);
+ const eq=Astronomy.Equator(
+  "Sun",date,obs,true,true
+ );
+ return Astronomy.Horizon(
+  date,obs,eq.ra,eq.dec,"normal"
+ ).altitude;
+}
+
+function ereignis(body,o,richtung,start,days){
+ const result=Astronomy.SearchRiseSet(
+  body,observer(o),richtung,start,days
+ );
+ return result?result.date:null;
+}
+
+function dunkelEreignis(o,richtung,start,days){
+ const result=Astronomy.SearchAltitude(
+  "Sun",observer(o),richtung,start,days,-18
+ );
+ return result?result.date:null;
+}
+
+function karten(){
+ el("standorte").innerHTML=orte.map((o,i)=>{
+  const c=cache[i]?.current;
+  return `<button class="site ${i===auswahl?'active':''}"
+  onclick="wechsel(${i})">
+  <strong>${o.name}</strong>
+  <span>${o.geraet}</span>
+  <span>Wolken: ${c?zahl(c.cloud_cover)+" %":"–"}</span>
+  <span>Temperatur: ${c?c.temperature_2m+" °C":"–"}</span>
+  </button>`;
+ }).join("");
+}
+
+function wechsel(i){
+ auswahl=i;
+ karten();
+ anzeigen();
+}
+
+function utcAusLokal(tag,stunde,zone){
+ const ziel=tag+"T"+String(stunde).padStart(2,"0")+":00";
+ let t=Date.parse(ziel+"Z");
+
+ for(let i=0;i<4;i++){
+  const ist=lokal(new Date(t),zone);
+  const differenz=
+   Date.parse(ziel+"Z")-Date.parse(ist+"Z");
+  if(Math.abs(differenz)<60000)break;
+  t+=differenz;
+ }
+ return new Date(t);
+}
+
+function anzeigen(){
+ const o=orte[auswahl];
+ const d=cache[auswahl];
+
+ el("titel").textContent=o.name;
+
+ if(!d){
+  el("status").textContent="Keine Wetterdaten verfügbar.";
+  el("aktuell").innerHTML="";
+  el("nacht").innerHTML="";
+  el("astro").innerHTML="";
+  el("stunden").innerHTML="";
+  el("empfehlung").textContent="Keine Daten verfügbar.";
+  return;
+ }
+
+ const c=d.current;
+
+ el("status").textContent=
+ "Aktuelle Modellwerte · "+o.geraet;
+
+ el("aktuell").innerHTML=
+ feld("Bewölkung",zahl(c.cloud_cover)+" %")+
+ feld("Temperatur",c.temperature_2m+" °C")+
+ feld("Wind",zahl(c.wind_speed_10m)+" km/h")+
+ feld("Luftfeuchte",zahl(c.relative_humidity_2m)+" %");
+
+ const jetzt=lokal(new Date(),o.zone);
+ const heute=jetzt.slice(0,10);
+ const aktuelleStunde=Number(jetzt.slice(11,13));
+
+ const nachtTag=aktuelleStunde<8?
+ new Date(Date.parse(heute+"T12:00:00Z")-86400000)
+ .toISOString().slice(0,10):heute;
+
+ const morgen=
+ new Date(Date.parse(nachtTag+"T12:00:00Z")+86400000)
+ .toISOString().slice(0,10);
+
+ el("nachtDatum").textContent=
+ "Beobachtungsnacht "+nachtTag+" bis "+morgen+
+ " · Ortszeit";
+
+ const start=utcAusLokal(nachtTag,18,o.zone);
+ const ende=utcAusLokal(morgen,9,o.zone);
+
+ let astroOK=typeof Astronomy!=="undefined";
+ let moonrise=null,moonset=null;
+ let dunkelAb=null,dunkelBis=null;
+ let beleuchtung=null;
+
+ if(astroOK){
+  try{
+   moonrise=ereignis("Moon",o,1,start,1);
+   moonset=ereignis("Moon",o,-1,start,1);
+
+   dunkelAb=dunkelEreignis(o,-1,start,0.5);
+   dunkelBis=dunkelEreignis(o,1,start,1);
+
+   beleuchtung=Math.round(
+    Astronomy.Illumination("Moon",start).phase_fraction*100
+   );
+  }catch(e){
+   console.error("Astronomieberechnung:",e);
+   astroOK=false;
+  }
+ }
+
+ const h=d.hourly;
+ const balken=[];
+ const zeilen=[];
+ const guteStunden=[];
+ let mondfreieStunden=0;
+
+ for(let i=0;i<15;i++){
+  const stunde=(18+i)%24;
+  const tag=i<6?nachtTag:morgen;
+  const key=tag+"T"+String(stunde).padStart(2,"0")+":00";
+  const index=h.time.indexOf(key);
+  const w=index<0?null:h.cloud_cover[index];
+
+  const punkt=utcAusLokal(tag,stunde,o.zone);
+  let mondOben=false;
+  let dunkel=false;
+
+  if(astroOK){
+   mondOben=mondHoehe(punkt,o)>0;
+   dunkel=sonnenHoehe(punkt,o)<-18;
+  }
+
+  if(astroOK&&dunkel&&!mondOben){
+   mondfreieStunden++;
+  }
+
+  if(astroOK&&dunkel&&!mondOben&&w!=null&&w<=20){
+   guteStunden.push(
+    String(stunde).padStart(2,"0")+":00"
+   );
+  }
+
+  balken.push(`<div class="hour">
+   <div>${String(stunde).padStart(2,"0")}</div>
+   <div class="block ${farbe(w)} ${mondOben?'moon':''}"></div>
+   <div>${w==null?"–":w+"%"}</div>
+  </div>`);
+ }
+
+ el("nacht").innerHTML=balken.join("");
+
+ const daily=d.daily;
+ const idx=daily.time.indexOf(nachtTag);
+ const next=daily.time.indexOf(morgen);
+
+ const sunset=idx>=0?daily.sunset[idx].slice(11):"–";
+ const sunrise=next>=0?daily.sunrise[next].slice(11):"–";
+
+ el("astro").innerHTML=
+ feld("Sonnenuntergang",sunset)+
+ feld("Sonnenaufgang",sunrise)+
+ feld("Astronomisch dunkel ab",zeit(dunkelAb,o.zone))+
+ feld("Astronomisch dunkel bis",zeit(dunkelBis,o.zone))+
+ feld("Mondbeleuchtung",
+  beleuchtung==null?"–":beleuchtung+" %")+
+ feld("Mondaufgang",zeit(moonrise,o.zone))+
+ feld("Monduntergang",zeit(moonset,o.zone));
+
+ if(!astroOK){
+  el("empfehlung").textContent=
+   "Astronomische Daten derzeit nicht verfügbar.";
+ }else if(guteStunden.length){
+  el("empfehlung").innerHTML=
+   "<strong>Besonders gute Bedingungen:</strong><br>"+
+   guteStunden.join(" · ")+
+   "<p>Wenig Wolken, astronomisch dunkel und Mond unter dem Horizont.</p>";
+ }else{
+  el("empfehlung").innerHTML=
+   "Keine Stunde erfüllt gleichzeitig alle Kriterien."+
+   "<p>Mondfreie, astronomisch dunkle Stunden: "+
+   mondfreieStunden+"</p>";
+ }
+
+ for(let i=0;i<h.time.length;i++){
+  const t=h.time[i];
+  if(t<jetzt.slice(0,13))continue;
+
+  const hr=Number(t.slice(11,13));
+  if(hr>=8&&hr<18)continue;
+
+  const w=h.cloud_cover[i];
+
+  zeilen.push(`<tr>
+   <td>${t.slice(5).replace("T"," ")}</td>
+   <td class="${textfarbe(w)}">${zahl(w)} %</td>
+   <td>${zahl(h.cloud_cover_low[i])} %</td>
+   <td>${zahl(h.cloud_cover_mid[i])} %</td>
+   <td>${zahl(h.cloud_cover_high[i])} %</td>
+   <td>${zahl(h.wind_speed_10m[i])} km/h</td>
+  </tr>`);
+ }
+
+ el("stunden").innerHTML=zeilen.join("");
+}
+
+async function laden(){
+ el("status").textContent="Aktualisiere Wetterdaten ...";
+
+ await Promise.all(orte.map(async(o,i)=>{
+  const url=
+   "https://api.open-meteo.com/v1/forecast"+
+   "?latitude="+o.lat+
+   "&longitude="+o.lon+
+   "&timezone="+encodeURIComponent(o.zone)+
+   "&forecast_days=5"+
+   "&current=temperature_2m,cloud_cover,wind_speed_10m,relative_humidity_2m"+
+   "&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m"+
+   "&daily=sunrise,sunset";
+
+  try{
+   const r=await fetch(url);
+   if(!r.ok)throw Error("HTTP "+r.status);
+   cache[i]=await r.json();
+  }catch(e){
+   console.error(o.name,e);
+  }
+ }));
+
+ karten();
+ anzeigen();
+}
+
+karten();
+laden();
+setInterval(laden,900000);
+</script>
+</body>
+</html>
