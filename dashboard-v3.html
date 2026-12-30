@@ -1,1 +1,397 @@
 
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Renés Astrowetter V3</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#102b53;color:white;
+ font-family:Arial,sans-serif
+}
+main{max-width:1100px;margin:auto;padding:16px}
+h1{font-size:clamp(26px,5vw,38px)}
+h2{font-size:22px}
+p{line-height:1.5}
+.sub{color:#bed5f3}
+.card{
+ background:#294979;padding:18px;
+ border-radius:15px;margin:15px 0
+}
+.grid{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+ gap:12px
+}
+.site{
+ background:#385d91;color:white;
+ border:2px solid transparent;
+ border-radius:12px;padding:17px;
+ text-align:left;cursor:pointer;font-size:16px
+}
+.site.active{border-color:#91d3ff}
+.site strong{display:block;font-size:20px;margin-bottom:10px}
+.site span{display:block;margin:7px 0}
+.info{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(135px,1fr));
+ gap:10px
+}
+.info div{
+ background:#193762;padding:14px;border-radius:10px
+}
+.info strong{
+ display:block;font-size:23px;margin-top:8px
+}
+button{font-family:inherit}
+.refresh{
+ background:#94ceff;color:#102b53;
+ border:0;padding:12px 18px;
+ border-radius:9px;font-weight:bold
+}
+.night{
+ display:grid;
+ grid-template-columns:repeat(15,minmax(0,1fr));
+ gap:3px;margin:18px 0
+}
+.hour{text-align:center;font-size:11px;min-width:0}
+.block{height:55px;border-radius:4px;margin:6px 0}
+.good{background:#278a68}
+.medium{background:#c49c43}
+.bad{background:#ad5260}
+.unknown{background:#62738d}
+.scroll{overflow-x:auto}
+table{width:100%;min-width:600px;border-collapse:collapse}
+td,th{
+ padding:9px;border-bottom:1px solid #5877a1;
+ text-align:center
+}
+.green{color:#8cf0b4}
+.yellow{color:#ffe18c}
+.red{color:#ffaaaa}
+small{color:#c0d4ed}
+@media(max-width:600px){
+ .night{gap:2px}
+ .hour{font-size:9px}
+ .block{height:42px}
+ .card{padding:13px}
+}
+</style>
+</head>
+<body>
+<main>
+
+<h1>☾ Renés Astrowetter</h1>
+<p class="sub">
+Las Caletas · Rockwood, Texas · Ahausen
+</p>
+
+<h2>Meine Sternwarten</h2>
+<div class="grid" id="standorte"></div>
+
+<section class="card">
+<h2 id="titel">Aktuelles Wetter</h2>
+<p id="status">Wetterdaten werden geladen ...</p>
+<div class="info" id="aktuell"></div>
+<p>
+<button class="refresh" onclick="laden()">
+Aktualisieren
+</button>
+</p>
+</section>
+
+<section class="card">
+<h2>Nachtübersicht</h2>
+<p class="sub" id="nachtDatum"></p>
+<p class="sub">
+Grün: 0–20 % · Gelb: 21–50 % · Rot: über 50 % Wolken
+</p>
+<div class="night" id="nacht"></div>
+</section>
+
+<section class="card">
+<h2>Sonne und astronomische Dunkelheit</h2>
+<div class="info" id="astro"></div>
+<p class="sub">
+Astronomische Dunkelheit beginnt und endet,
+wenn die Sonne 18° unter dem Horizont steht.
+</p>
+</section>
+
+<section class="card">
+<h2>Stündliche Wolkenprognose</h2>
+<p class="sub">Ortszeit des ausgewählten Standorts</p>
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th>Zeit</th><th>Gesamt</th><th>Tief</th>
+<th>Mittel</th><th>Hoch</th><th>Wind</th>
+</tr>
+</thead>
+<tbody id="stunden"></tbody>
+</table>
+</div>
+</section>
+
+<p><small>
+Wetterdaten: Open-Meteo.
+Modellvorhersagen, keine Live-Messungen.
+Las Caletas wird standortbezogen berechnet.
+</small></p>
+
+</main>
+
+<script>
+const orte=[
+{
+ name:"Las Caletas",
+ geraet:"Seestar S50 Pro",
+ lat:28.50033,lon:-17.82718,
+ zone:"Atlantic/Canary"
+},
+{
+ name:"Rockwood, Texas",
+ geraet:"ZWO FF80 · Seestar S30 Pro",
+ lat:31.546934,lon:-99.381944,
+ zone:"America/Chicago"
+},
+{
+ name:"Ahausen",
+ geraet:"Askar 91F",
+ lat:53.06,lon:9.31,
+ zone:"Europe/Berlin"
+}
+];
+
+let auswahl=0;
+const cache={};
+const el=id=>document.getElementById(id);
+const rad=Math.PI/180;
+
+function zahl(v){
+ return v==null?"–":Math.round(v);
+}
+function farbe(w){
+ if(w==null)return "unknown";
+ return w<=20?"good":w<=50?"medium":"bad";
+}
+function textfarbe(w){
+ return w<=20?"green":w<=50?"yellow":"red";
+}
+function lokal(date,zone){
+ return new Intl.DateTimeFormat("sv-SE",{
+  timeZone:zone,
+  year:"numeric",month:"2-digit",day:"2-digit",
+  hour:"2-digit",minute:"2-digit",hourCycle:"h23"
+ }).format(date).replace(" ","T");
+}
+function uhr(iso){
+ return iso?iso.slice(11,16):"–";
+}
+function karte(titel,wert){
+ return `<div>${titel}<strong>${wert}</strong></div>`;
+}
+function karten(){
+ el("standorte").innerHTML=orte.map((o,i)=>{
+  const c=cache[i]?.current;
+  return `<button class="site ${i===auswahl?'active':''}"
+  onclick="wechsel(${i})">
+  <strong>${o.name}</strong>
+  <span>${o.geraet}</span>
+  <span>Wolken: ${c?zahl(c.cloud_cover)+" %":"–"}</span>
+  <span>Temperatur: ${c?c.temperature_2m+" °C":"–"}</span>
+  </button>`;
+ }).join("");
+}
+function wechsel(i){
+ auswahl=i;
+ karten();
+ anzeigen();
+}
+
+// Sonnenhöhe nach vereinfachtem NOAA-Verfahren.
+// Eingabe ist ein absoluter UTC-Zeitpunkt.
+function sonnenhoehe(date,lat,lon){
+ const jd=date.getTime()/86400000+2440587.5;
+ const T=(jd-2451545)/36525;
+ const L0=(280.46646+T*(36000.76983+0.0003032*T))%360;
+ const M=357.52911+T*(35999.05029-0.0001537*T);
+ const e=0.016708634-T*(0.000042037+0.0000001267*T);
+ const C=(1.914602-T*(0.004817+0.000014*T))*Math.sin(M*rad)
+ +(0.019993-0.000101*T)*Math.sin(2*M*rad)
+ +0.000289*Math.sin(3*M*rad);
+ const lambda=L0+C-0.00569-0.00478*
+ Math.sin((125.04-1934.136*T)*rad);
+ const epsilon=23.439291-0.0130042*T+
+ 0.00256*Math.cos((125.04-1934.136*T)*rad);
+ const dec=Math.asin(
+ Math.sin(epsilon*rad)*Math.sin(lambda*rad));
+ const y=Math.tan(epsilon*rad/2)**2;
+ const eq=4*(y*Math.sin(2*L0*rad)
+ -2*e*Math.sin(M*rad)
+ +4*e*y*Math.sin(M*rad)*Math.cos(2*L0*rad)
+ -0.5*y*y*Math.sin(4*L0*rad)
+ -1.25*e*e*Math.sin(2*M*rad))/rad;
+ const minutes=date.getUTCHours()*60+
+ date.getUTCMinutes()+date.getUTCSeconds()/60;
+ const tst=((minutes+eq+4*lon)%1440+1440)%1440;
+ const ha=(tst/4-180)*rad;
+ return Math.asin(
+ Math.sin(lat*rad)*Math.sin(dec)+
+ Math.cos(lat*rad)*Math.cos(dec)*Math.cos(ha))/rad;
+}
+
+function dunkelZeit(von,bis,o,richtung){
+ let vorher=sonnenhoehe(von,o.lat,o.lon)+18;
+ for(let t=von.getTime()+60000;t<=bis.getTime();t+=60000){
+  const wert=sonnenhoehe(new Date(t),o.lat,o.lon)+18;
+  if((richtung==="ab"&&vorher>0&&wert<=0)||
+     (richtung==="bis"&&vorher<0&&wert>=0)){
+   return new Date(t);
+  }
+  vorher=wert;
+ }
+ return null;
+}
+
+function anzeigen(){
+ const o=orte[auswahl];
+ const d=cache[auswahl];
+ el("titel").textContent=o.name;
+ if(!d){
+  el("status").textContent="Keine Wetterdaten verfügbar.";
+  el("aktuell").innerHTML="";
+  el("nacht").innerHTML="";
+  el("astro").innerHTML="";
+  el("stunden").innerHTML="";
+  return;
+ }
+
+ const c=d.current;
+ el("status").textContent="Aktuelle Modellwerte · "+o.geraet;
+ el("aktuell").innerHTML=
+ karte("Bewölkung",zahl(c.cloud_cover)+" %")+
+ karte("Temperatur",c.temperature_2m+" °C")+
+ karte("Wind",zahl(c.wind_speed_10m)+" km/h")+
+ karte("Luftfeuchte",zahl(c.relative_humidity_2m)+" %");
+
+ const h=d.hourly;
+ const jetzt=lokal(new Date(),o.zone);
+ const heute=jetzt.slice(0,10);
+ const aktuelleStunde=Number(jetzt.slice(11,13));
+ const tag=new Date(heute+"T12:00:00Z");
+ const nachtTag=aktuelleStunde<8?
+ new Date(tag.getTime()-86400000).toISOString().slice(0,10):
+ heute;
+
+ const morgen=new Date(Date.parse(nachtTag+"T12:00:00Z")+86400000)
+ .toISOString().slice(0,10);
+
+ el("nachtDatum").textContent=
+ "Beobachtungsnacht "+nachtTag+" bis "+morgen+
+ " · Ortszeit";
+
+ const balken=[];
+ for(let i=0;i<15;i++){
+  const stunde=(18+i)%24;
+  const datum=i<6?nachtTag:morgen;
+  const key=datum+"T"+String(stunde).padStart(2,"0")+":00";
+  const index=h.time.indexOf(key);
+  const w=index<0?null:h.cloud_cover[index];
+  balken.push(`<div class="hour">
+   <div>${String(stunde).padStart(2,"0")}</div>
+   <div class="block ${farbe(w)}"></div>
+   <div>${w==null?"–":w+"%"}</div>
+  </div>`);
+ }
+ el("nacht").innerHTML=balken.join("");
+
+ const zeilen=[];
+ for(let i=0;i<h.time.length;i++){
+  const t=h.time[i];
+  if(t<jetzt.slice(0,13))continue;
+  const hr=Number(t.slice(11,13));
+  if(hr>=8&&hr<18)continue;
+  const w=h.cloud_cover[i];
+  zeilen.push(`<tr>
+  <td>${t.slice(5).replace("T"," ")}</td>
+  <td class="${textfarbe(w)}">${zahl(w)} %</td>
+  <td>${zahl(h.cloud_cover_low[i])} %</td>
+  <td>${zahl(h.cloud_cover_mid[i])} %</td>
+  <td>${zahl(h.cloud_cover_high[i])} %</td>
+  <td>${zahl(h.wind_speed_10m[i])} km/h</td>
+  </tr>`);
+ }
+ el("stunden").innerHTML=zeilen.join("");
+
+ const daily=d.daily;
+ const idx=daily.time.indexOf(nachtTag);
+ const next=daily.time.indexOf(morgen);
+
+ if(idx<0||next<0){
+  el("astro").innerHTML="Sonnenzeiten nicht verfügbar.";
+  return;
+ }
+
+ const sunset=daily.sunset[idx];
+ const sunrise=daily.sunrise[next];
+
+ // Open-Meteo gibt lokale Uhrzeiten zurück.
+ // Für die astronomische Berechnung werden
+ // die Zeitpunkte über UTC-Offset umgerechnet.
+ const offset=d.utc_offset_seconds*1000;
+ const toUTC=iso=>new Date(Date.parse(iso+"Z")-offset);
+ const sunsetUTC=toUTC(sunset);
+ const sunriseUTC=toUTC(sunrise);
+
+ const dunkelAb=dunkelZeit(
+  sunsetUTC,
+  new Date(sunsetUTC.getTime()+5*3600000),
+  o,"ab"
+ );
+ const dunkelBis=dunkelZeit(
+  new Date(sunriseUTC.getTime()-5*3600000),
+  sunriseUTC,o,"bis"
+ );
+
+ const zeit=x=>x?lokal(x,o.zone).slice(11,16):"–";
+
+ el("astro").innerHTML=
+ karte("Sonnenuntergang",uhr(sunset))+
+ karte("Sonnenaufgang",uhr(sunrise))+
+ karte("Astronomisch dunkel ab",zeit(dunkelAb))+
+ karte("Astronomisch dunkel bis",zeit(dunkelBis));
+}
+
+async function laden(){
+ el("status").textContent="Aktualisiere Wetterdaten ...";
+ await Promise.all(orte.map(async(o,i)=>{
+  const url="https://api.open-meteo.com/v1/forecast"+
+  "?latitude="+o.lat+
+  "&longitude="+o.lon+
+  "&timezone="+encodeURIComponent(o.zone)+
+  "&forecast_days=5"+
+  "&current=temperature_2m,cloud_cover,wind_speed_10m,relative_humidity_2m"+
+  "&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m"+
+  "&daily=sunrise,sunset";
+  try{
+   const r=await fetch(url);
+   if(!r.ok)throw Error("HTTP "+r.status);
+   cache[i]=await r.json();
+  }catch(e){
+   console.error(o.name,e);
+  }
+ }));
+ karten();
+ anzeigen();
+}
+
+karten();
+laden();
+setInterval(laden,900000);
+</script>
+</body>
+</html>
