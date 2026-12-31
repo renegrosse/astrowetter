@@ -165,54 +165,32 @@ Berechnung läuft ...
 <section class="card">
 <h2>Satellit & Wolkenbewegung</h2>
 
-<p class="sub">
-Aktuelle Satellitenansichten für deine drei Standorte.
+<p class="sub" id="satTitel">
+Aktuelle Satellitenansicht Las Caletas
 </p>
 
-<div class="grid">
+<iframe
+ id="satKarte"
+ src="https://embed.windy.com/embed2.html?lat=28.50033&amp;lon=-17.82718&amp;zoom=9&amp;overlay=satellite&amp;type=map&amp;location=coordinates"
+ width="100%"
+ height="500"
+ style="border:0;border-radius:12px"
+ loading="lazy"
+ title="Windy Satellitenansicht">
+</iframe>
 
-<div class="site">
-<strong>Las Caletas</strong>
-<span>Süden von La Palma</span>
-<p>Europäische Satellitendaten von EUMETSAT.</p>
- <a href="https://www.windy.com/?satellite,28.373,-17.609,9,m:enqafGh"
-
-target="_blank" rel="noopener"
-style="color:#b9e3ff">
-Satellitenkarte öffnen
+<p>
+<a id="satLink"
+ href="https://www.windy.com/?satellite,28.373,-17.609,9,m:enqafGh"
+ target="_blank"
+ rel="noopener"
+ style="color:#b9e3ff">
+Satellitenkarte im Vollbild öffnen
 </a>
-</div>
-
-<div class="site">
-<strong>Rockwood, Texas</strong>
-<span>NOAA GOES-19 · Southern Plains</span>
-<p>Aktuelle Satellitenanimation mit Wolkenbewegung.</p>
-<a href="https://www.windy.com/?satellite,30.556,-98.770,7"
-
-target="_blank" rel="noopener"
-style="color:#b9e3ff">
-Satellitenanimation öffnen
-</a>
-</div>
-
-<div class="site">
-<strong>Ahausen</strong>
-<span>Norddeutschland</span>
-<p>Europäische Satellitenbilder von EUMETSAT.</p>
-<a href="https://www.windy.com/?satellite,52.921,9.290,10"
-
-target="_blank" rel="noopener"
-style="color:#b9e3ff">
-Satellitenkarte öffnen
-</a>
-</div>
-
-</div>
-
-<p class="sub">
-Die Satellitenansichten öffnen sich in einem neuen Tab.
 </p>
+
 </section>
+
 
 <section class="card">
 <h2>Stündliche Wolkenprognose</h2>
@@ -273,6 +251,25 @@ const orte=[
 let auswahl=0;
 const cache={};
 const el=id=>document.getElementById(id);
+function ortsUhr(zone){
+ return new Intl.DateTimeFormat("de-DE",{
+  timeZone:zone,
+  hour:"2-digit",
+  minute:"2-digit",
+  hourCycle:"h23"
+ }).format(new Date());
+}
+
+function uhrenAktualisieren(){
+ document.querySelectorAll("[data-uhr]").forEach(element=>{
+  const i=Number(element.dataset.uhr);
+  if(orte[i]){
+   element.textContent=ortsUhr(orte[i].zone)+" Uhr";
+  }
+ });
+}
+
+setInterval(uhrenAktualisieren,30000);
 
 function zahl(v){
  return v==null?"–":Math.round(v);
@@ -352,6 +349,8 @@ function karten(){
   return `<button class="site ${i===auswahl?'active':''}"
   onclick="wechsel(${i})">
   <strong>${o.name}</strong>
+  <span data-uhr="${i}">${ortsUhr(o.zone)} Uhr</span>
+
   <span>${o.geraet}</span>
   <span>Wolken: ${c?zahl(c.cloud_cover)+" %":"–"}</span>
   <span>Temperatur: ${c?c.temperature_2m+" °C":"–"}</span>
@@ -363,7 +362,51 @@ function wechsel(i){
  auswahl=i;
  karten();
  anzeigen();
+ satellitAktualisieren();
 }
+
+function satellitAktualisieren(){
+ const karten=[
+  {
+   lat:28.50033,
+   lon:-17.82718,
+   zoom:9,
+   name:"Las Caletas",
+   link:"https://www.windy.com/?satellite,28.373,-17.609,9,m:enqafGh"
+  },
+  {
+   lat:30.556,
+   lon:-98.770,
+   zoom:7,
+   name:"Rockwood, Texas",
+   link:"https://www.windy.com/?satellite,30.556,-98.770,7"
+  },
+  {
+   lat:52.921,
+   lon:9.290,
+   zoom:10,
+   name:"Ahausen",
+   link:"https://www.windy.com/?satellite,52.921,9.290,10"
+  }
+ ];
+
+ const k=karten[auswahl];
+
+ const url=
+  "https://embed.windy.com/embed2.html"+
+  "?lat="+k.lat+
+  "&lon="+k.lon+
+  "&zoom="+k.zoom+
+  "&overlay=satellite"+
+  "&type=map"+
+  "&location=coordinates";
+
+ el("satKarte").src=url;
+ el("satTitel").textContent=
+  "Aktuelle Satellitenansicht: "+k.name;
+ el("satLink").href=k.link;
+}
+
 
 function utcAusLokal(tag,stunde,zone){
  const ziel=tag+"T"+String(stunde).padStart(2,"0")+":00";
@@ -571,6 +614,7 @@ async function laden(){
 
 karten();
 laden();
+ satellitAktualisieren();
 setInterval(laden,900000);
 </script>
 </body>
