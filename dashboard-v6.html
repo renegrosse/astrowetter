@@ -454,9 +454,8 @@ function anzeigen(){
  const heute=jetzt.slice(0,10);
  const aktuelleStunde=Number(jetzt.slice(11,13));
 
- const nachtTag=aktuelleStunde<8?
- new Date(Date.parse(heute+"T12:00:00Z")-86400000)
- .toISOString().slice(0,10):heute;
+ const nachtTag=heute;
+
 
  const morgen=
  new Date(Date.parse(nachtTag+"T12:00:00Z")+86400000)
